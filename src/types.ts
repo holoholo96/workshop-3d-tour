@@ -6,7 +6,6 @@ export type RoomId =
   | 'receiving'
   | 'sandblast'
   | 'phosphating'
-  | 'shower'
   | 'toilet'
   | 'locker'
   | 'warehouse'
@@ -61,6 +60,7 @@ export type WallMaterialType =
   | 'concrete'
   | 'brick'
   | 'panel'
+  | 'black_panel'
   | 'partition'
   | 'glass_partition';
 

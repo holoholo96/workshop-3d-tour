@@ -14,6 +14,7 @@ export interface WorkshopTextures {
   asphaltCourtyard: MaterialTextureSet;
   apronConcrete: MaterialTextureSet;
   sandwichPanel: MaterialTextureSet;
+  blackSandwichPanel: MaterialTextureSet;
   interiorWall: MaterialTextureSet;
   concreteWall: MaterialTextureSet;
   acousticFoam: MaterialTextureSet;
@@ -372,6 +373,71 @@ function buildSandwichPanel(): MaterialTextureSet {
   };
 }
 
+function buildBlackSandwichPanel(): MaterialTextureSet {
+  const size = 512;
+  const [cMap, ctxMap] = makeCanvas(size, size);
+  const [cRough, ctxRough] = makeCanvas(size, size);
+  const [cBump, ctxBump] = makeCanvas(size, size);
+  const rand = seededRandom(518);
+
+  // Deep matte charcoal-black base (#181b20)
+  ctxMap.fillStyle = '#181b20';
+  ctxMap.fillRect(0, 0, size, size);
+  ctxRough.fillStyle = '#b8b8b8';
+  ctxRough.fillRect(0, 0, size, size);
+  ctxBump.fillStyle = '#808080';
+  ctxBump.fillRect(0, 0, size, size);
+
+  // Subtle matte powder-coat micro-grain
+  for (let i = 0; i < 2400; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const light = rand() > 0.5;
+    ctxMap.fillStyle = light ? 'rgba(42, 47, 56, 0.22)' : 'rgba(14, 16, 20, 0.24)';
+    ctxMap.fillRect(x, y, 2, 2);
+    ctxRough.fillStyle = light ? 'rgba(170, 170, 170, 0.2)' : 'rgba(200, 200, 200, 0.2)';
+    ctxRough.fillRect(x, y, 2, 2);
+  }
+
+  // Crisp horizontal micro-ribs every 24px
+  for (let y = 0; y < size; y += 24) {
+    ctxMap.fillStyle = '#101216';
+    ctxMap.fillRect(0, y, size, 2);
+    ctxMap.fillStyle = '#242932';
+    ctxMap.fillRect(0, y + 2, size, 2);
+
+    ctxRough.fillStyle = '#9c9c9c';
+    ctxRough.fillRect(0, y + 2, size, 2);
+
+    ctxBump.fillStyle = '#484848';
+    ctxBump.fillRect(0, y, size, 2);
+    ctxBump.fillStyle = '#bababa';
+    ctxBump.fillRect(0, y + 2, size, 2);
+  }
+
+  // Crisp vertical panel seams every 256px (1.2m module at 2.4m tileU)
+  for (let x = 0; x < size; x += 256) {
+    ctxMap.fillStyle = '#0b0d10';
+    ctxMap.fillRect(x, 0, 4, size);
+    ctxMap.fillStyle = '#262b34';
+    ctxMap.fillRect((x + 4) % size, 0, 2, size);
+
+    ctxRough.fillStyle = '#d8d8d8';
+    ctxRough.fillRect(x, 0, 4, size);
+
+    ctxBump.fillStyle = '#222222';
+    ctxBump.fillRect(x, 0, 4, size);
+    ctxBump.fillStyle = '#a4a4a4';
+    ctxBump.fillRect((x + 4) % size, 0, 2, size);
+  }
+
+  return {
+    map: configureTexture(cMap, true),
+    roughnessMap: configureTexture(cRough, false),
+    bumpMap: configureTexture(cBump, false),
+  };
+}
+
 function buildInteriorWall(): MaterialTextureSet {
   const size = 256;
   const [cMap, ctxMap] = makeCanvas(size, size);
@@ -633,6 +699,7 @@ export function createWorkshopTextures(): WorkshopTextures {
   const asphaltCourtyard = buildAsphaltCourtyard();
   const apronConcrete = buildApronConcrete();
   const sandwichPanel = buildSandwichPanel();
+  const blackSandwichPanel = buildBlackSandwichPanel();
   const interiorWall = buildInteriorWall();
   const concreteWall = buildConcreteWall();
   const acousticFoam = buildAcousticFoam();
@@ -650,6 +717,7 @@ export function createWorkshopTextures(): WorkshopTextures {
     asphaltCourtyard,
     apronConcrete,
     sandwichPanel,
+    blackSandwichPanel,
     interiorWall,
     concreteWall,
     acousticFoam,
@@ -666,6 +734,7 @@ export function createWorkshopTextures(): WorkshopTextures {
     asphaltCourtyard,
     apronConcrete,
     sandwichPanel,
+    blackSandwichPanel,
     interiorWall,
     concreteWall,
     acousticFoam,

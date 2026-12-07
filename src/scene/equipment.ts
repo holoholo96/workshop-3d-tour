@@ -841,45 +841,52 @@ function buildPhosphatingLine(ctx: BuildContext, pal: Palette, def: EquipmentDef
 
 function buildElectricalPanel(ctx: BuildContext, pal: Palette, def: EquipmentDef): THREE.Group {
   const g = new THREE.Group();
-  const { w, h, d } = def.size; // 0.75 x 1.6 x 0.4
-  // position is (0.525, 0.4, 15.2) with rotationY = Math.PI, so local +Z points North into corridor!
-  const zOffset = 0.22;
+  const { w, h, d } = def.size; // 0.65 x 1.6 x 0.4
 
-  // Grey steel switchgear cabinet body
-  addBox(ctx, g, w, h, d, 0, h / 2, zOffset, pal.steelLight);
-  addBox(ctx, g, w - 0.06, h - 0.1, 0.04, 0, h / 2, zOffset + d / 2 + 0.01, pal.galvanized);
+  // Grey steel switchgear cabinet centered at local origin so rotationY = Math.PI / 2
+  // places its back flush against West wall (X = 0.13) and front facing East (+X).
+  addBox(ctx, g, w, h, d, 0, h / 2, 0, pal.steelLight);
+  addBox(ctx, g, w - 0.06, h - 0.1, 0.04, 0, h / 2, d / 2 + 0.01, pal.galvanized);
 
   // High-voltage warning decal
   const warnTex = createWarningSignTexture(ctx, 'ЭЩ · 380В', 'ОПАСНО');
   const warnMat = ctx.makeMat({ map: warnTex });
-  addBox(ctx, g, 0.26, 0.26, 0.015, 0, h * 0.78, zOffset + d / 2 + 0.03, warnMat);
+  addBox(ctx, g, 0.26, 0.26, 0.015, 0, h * 0.78, d / 2 + 0.03, warnMat);
 
   // Breaker window & switches
-  addBox(ctx, g, 0.45, 0.36, 0.02, 0, h * 0.46, zOffset + d / 2 + 0.025, pal.steelDark);
+  addBox(ctx, g, 0.45, 0.36, 0.02, 0, h * 0.46, d / 2 + 0.025, pal.steelDark);
   for (let i = 0; i < 6; i++) {
-    addBox(ctx, g, 0.045, 0.08, 0.03, -0.15 + i * 0.06, h * 0.46, zOffset + d / 2 + 0.04, pal.rubberBlack);
+    addBox(ctx, g, 0.045, 0.08, 0.03, -0.15 + i * 0.06, h * 0.46, d / 2 + 0.04, pal.rubberBlack);
   }
 
   // Main rotary disconnect & indicator LEDs
-  addBox(ctx, g, 0.1, 0.1, 0.03, -0.22, h * 0.24, zOffset + d / 2 + 0.03, pal.redSafety);
+  addBox(ctx, g, 0.1, 0.1, 0.03, -0.22, h * 0.24, d / 2 + 0.03, pal.redSafety);
   const greenLed = ctx.makeMat({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 1.2 });
   const redLed = ctx.makeMat({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.1 });
-  addCyl(ctx, g, 0.018, 0.018, 0.03, 0.14, h * 0.25, zOffset + d / 2 + 0.03, greenLed, 10, Math.PI / 2);
-  addCyl(ctx, g, 0.018, 0.018, 0.03, 0.21, h * 0.25, zOffset + d / 2 + 0.03, redLed, 10, Math.PI / 2);
+  addCyl(ctx, g, 0.018, 0.018, 0.03, 0.14, h * 0.25, d / 2 + 0.03, greenLed, 10, Math.PI / 2);
+  addCyl(ctx, g, 0.018, 0.018, 0.03, 0.21, h * 0.25, d / 2 + 0.03, redLed, 10, Math.PI / 2);
 
   // Top cable conduits entering wall
   [-0.2, 0, 0.2].forEach((cx) => {
-    addCyl(ctx, g, 0.024, 0.024, 0.85, cx, h + 0.42, zOffset - 0.06, pal.galvanized, 10);
+    addCyl(ctx, g, 0.024, 0.024, 0.85, cx, h + 0.42, -0.06, pal.galvanized, 10);
   });
 
-  // Collider on corridor side (world Z ~ 14.8..15.05)
-  addBoxCollider(ctx, def.position.x, def.position.z - zOffset, w, d, def.id);
+  // Swap w/d for quarter-turn rotationY = Math.PI / 2
+  const isQuarterTurn = Math.abs(Math.sin(def.rotationY ?? 0)) > 0.7;
+  addBoxCollider(
+    ctx,
+    def.position.x,
+    def.position.z,
+    (isQuarterTurn ? d : w) + 0.04,
+    (isQuarterTurn ? w : d) + 0.04,
+    def.id,
+  );
   return g;
 }
 
-function buildWashSink(ctx: BuildContext, pal: Palette, def: EquipmentDef): THREE.Group {
+function buildIndustrialSink(ctx: BuildContext, pal: Palette, def: EquipmentDef): THREE.Group {
   const g = new THREE.Group();
-  const r = def.size.w * 0.5; // 0.55m
+  const r = def.size.w * 0.5; // e.g. 0.55m for eq-sink, 0.39m for eq-phosphating-sink
 
   // Cylindrical pedestal
   addCyl(ctx, g, r * 0.58, r * 0.65, 0.62, 0, 0.31, 0, pal.steelDark, 24);
@@ -1278,6 +1285,65 @@ function buildSeptic(ctx: BuildContext, pal: Palette, def: EquipmentDef): THREE.
   return g;
 }
 
+function buildBrandingWallTrim(ctx: BuildContext, pal: Palette, def: EquipmentDef): THREE.Group {
+  const g = new THREE.Group();
+  const { w, h } = def.size; // 9.0 x 4.5 on exterior Z=27.14 south face
+
+  // Brushed anodized aluminum architectural perimeter frame
+  const anodizedMat = ctx.makeMat({ color: 0x64748b, roughness: 0.28, metalness: 0.82 });
+  const trimD = 0.035;
+  const trimT = 0.065;
+  addBox(ctx, g, w, trimT, trimD, 0, h - trimT / 2, 0.005, anodizedMat); // Top rail
+  addBox(ctx, g, w, trimT, trimD, 0, trimT / 2, 0.005, anodizedMat); // Bottom plinth
+  addBox(ctx, g, trimT, h - trimT * 2, trimD, -w / 2 + trimT / 2, h / 2, 0.005, anodizedMat); // Left pilaster
+  addBox(ctx, g, trimT, h - trimT * 2, trimD, w / 2 - trimT / 2, h / 2, 0.005, anodizedMat); // Right pilaster
+
+  // Subtle architectural corner spec plaque
+  const plaqueTex = makeCanvasTexture(ctx, 512, 128, (c, pw, ph) => {
+    c.fillStyle = '#0f172a';
+    c.fillRect(0, 0, pw, ph);
+    c.strokeStyle = '#64748b';
+    c.lineWidth = 4;
+    c.strokeRect(4, 4, pw - 8, ph - 8);
+    c.fillStyle = '#e2e8f0';
+    c.font = 'bold 26px sans-serif';
+    c.textAlign = 'center';
+    c.fillText('ЧЁРНЫЕ ПАНЕЛИ · 9000 мм', pw / 2, 54);
+    c.fillStyle = '#94a3b8';
+    c.font = 'bold 22px sans-serif';
+    c.fillText('ДЛЯ БРЕНДИРОВАНИЯ', pw / 2, 92);
+  });
+  const plaqueMat = ctx.makeMat({
+    map: plaqueTex,
+    roughness: 0.4,
+    metalness: 0.2,
+    emissive: 0x0f172a,
+    emissiveMap: plaqueTex,
+    emissiveIntensity: 0.35,
+  });
+  const plaqueX = w / 2 - 0.84;
+  const plaqueY = 0.42;
+  addBox(ctx, g, 1.32, 0.34, 0.018, plaqueX, plaqueY, 0.01, pal.steelDark);
+  addBox(ctx, g, 1.26, 0.28, 0.012, plaqueX, plaqueY, 0.02, plaqueMat);
+
+  // Near-invisible click-capture overlay across the 9.0 x 4.5 m black panel bay
+  // so clicking anywhere on the facade selects eq-branding-wall without hiding sandwich ribs.
+  const overlayMat = ctx.makeMat({
+    color: 0x0f172a,
+    roughness: 0.9,
+    metalness: 0.1,
+    transparent: true,
+    opacity: 0.02,
+    depthWrite: false,
+  });
+  const overlay = addBox(ctx, g, w - trimT * 2, h - trimT * 2, 0.012, 0, h / 2, 0, overlayMat);
+  overlay.castShadow = false;
+  overlay.receiveShadow = false;
+
+  // No extra floor collider: exterior wall-z27-wing-south-branding already provides collision.
+  return g;
+}
+
 // ============================================================================
 // Room Furnishings & Props (non-Equipment interior detail, doorway-safe!)
 // ============================================================================
@@ -1330,36 +1396,53 @@ function buildOfficeProps(ctx: BuildContext, pal: Palette, root: THREE.Group): v
 function buildSanitaryAndLockerProps(ctx: BuildContext, pal: Palette, root: THREE.Group): void {
   const g = new THREE.Group();
 
-  // Душ (X: 0..2, Z: 15..17.2, door at X=2, Z=15.6..16.4)
-  addBox(ctx, g, 0.85, 0.08, 0.85, 0.58, 0.04, 16.68, pal.ceramic); // Shower tray
-  addBox(ctx, g, 0.82, 1.95, 0.03, 0.58, 1.0, 16.25, pal.glass); // Glass divider
-  addCyl(ctx, g, 0.016, 0.016, 1.2, 0.18, 1.5, 16.7, pal.chrome, 10); // Shower riser
-  addCyl(ctx, g, 0.09, 0.04, 0.05, 0.28, 2.08, 16.7, pal.chrome, 14); // Showerhead
+  const addToilet = (cx: number, cz: number) => {
+    // Faces North (-Z), cistern against South wall (Z = 16.725)
+    addBox(ctx, g, 0.34, 0.42, 0.44, cx, 0.21, cz + 0.04, pal.ceramic);
+    addCyl(ctx, g, 0.18, 0.14, 0.12, cx, 0.4, cz - 0.14, pal.ceramic, 16);
+    addBox(ctx, g, 0.38, 0.44, 0.18, cx, 0.64, cz + 0.24, pal.ceramic);
+    addCyl(ctx, g, 0.022, 0.022, 0.02, cx, 0.87, cz + 0.24, pal.chrome, 12);
+  };
 
-  // Туалет (X: 0..2, Z: 17.2..19.5, door at X=2, Z=17.5..18.3)
-  addBox(ctx, g, 0.36, 0.42, 0.48, 0.35, 0.21, 18.88, pal.ceramic); // Toilet base
-  addCyl(ctx, g, 0.19, 0.15, 0.12, 0.55, 0.4, 18.88, pal.ceramic, 16); // Bowl
-  addBox(ctx, g, 0.18, 0.44, 0.4, 0.24, 0.64, 18.88, pal.ceramic); // Cistern
-  // Compact sink + mirror on South wall (Z=19.25)
-  addBox(ctx, g, 0.44, 0.16, 0.32, 1.35, 0.82, 19.22, pal.ceramic);
-  addBox(ctx, g, 0.4, 0.55, 0.02, 1.35, 1.35, 19.38, pal.chrome);
+  const addWallSinkAndMirror = (cx: number, cz: number, wallFaceX: number) => {
+    // Compact basin & mirror mounted on East wall/divider, facing West (-X)
+    addBox(ctx, g, 0.21, 0.14, 0.36, cx, 0.82, cz, pal.ceramic);
+    addCyl(ctx, g, 0.015, 0.015, 0.12, wallFaceX - 0.05, 0.94, cz, pal.chrome, 10);
+    addBox(ctx, g, 0.02, 0.52, 0.34, wallFaceX - 0.012, 1.35, cz, pal.chrome);
+  };
 
-  // Раздевалка (X: 2..5, Z: 15..19.5, doors at Z=15 and Z=19.5 at X=2.05..3.10)
-  // Row of 6 metal employee lockers along East wall (X=4.44..4.92, Z=15.35..19.15)
-  for (let i = 0; i < 6; i++) {
-    const lz = 15.65 + i * 0.62;
-    addBox(ctx, g, 0.46, 1.82, 0.58, 4.69, 0.91, lz, pal.steelLight);
-    addBox(ctx, g, 0.02, 1.72, 0.52, 4.45, 0.91, lz, pal.blueIndustrial);
+  // Туалет Stall 1 (X: 0..1.30, Z: 15.0..16.80, door X: 0.15..1.05)
+  addToilet(0.65, 16.38);
+  addWallSinkAndMirror(1.12, 15.65, 1.225);
+
+  // Туалет Stall 2 (X: 1.30..2.60, Z: 15.0..16.80, door X: 1.35..2.25)
+  addToilet(1.95, 16.38);
+  addWallSinkAndMirror(2.42, 15.65, 2.525);
+
+  // Душ и раздевалка (X: 0..4.30, Z: 15.0..19.50 L-shape, doors X: 3.05..3.95 on Z=15 & Z=19.5)
+  // Shower in West alcove (X: 0.15..1.05, Z: 16.95..17.90, clear of X=1.1..4.2 walkway)
+  addBox(ctx, g, 0.84, 0.08, 0.84, 0.58, 0.04, 17.42, pal.ceramic); // Shower tray
+  addBox(ctx, g, 0.84, 1.95, 0.03, 0.58, 1.0, 17.85, pal.glass); // Glass screen
+  addCyl(ctx, g, 0.016, 0.016, 1.2, 0.19, 1.5, 17.42, pal.chrome, 10); // Chrome riser
+  addCyl(ctx, g, 0.09, 0.04, 0.05, 0.3, 2.08, 17.42, pal.chrome, 14); // Showerhead
+
+  // Row of 4 metal employee lockers along South wall (X: 0.35..2.65, Z: 19.12, facing North -Z)
+  for (let i = 0; i < 4; i++) {
+    const lx = 0.35 + (i + 0.5) * (2.3 / 4);
+    addBox(ctx, g, 0.54, 1.82, 0.44, lx, 0.91, 19.12, pal.steelLight);
+    addBox(ctx, g, 0.48, 1.72, 0.02, lx, 0.91, 18.89, pal.blueIndustrial);
+    addBox(ctx, g, 0.03, 0.14, 0.03, lx + 0.17, 0.95, 18.875, pal.chrome);
   }
-  // Wooden changing bench in front of lockers (X=3.88..4.22, clear of spawnPoint X=3.5)
-  addBox(ctx, g, 0.34, 0.05, 2.5, 4.05, 0.45, 17.25, pal.wood);
-  [16.2, 17.25, 18.3].forEach((bz) => {
-    addBox(ctx, g, 0.28, 0.42, 0.06, 4.05, 0.21, bz, pal.steelDark);
+
+  // Wooden changing bench (X: 1.45..2.35, Z: 17.45)
+  addBox(ctx, g, 0.9, 0.05, 0.34, 1.9, 0.45, 17.45, pal.wood);
+  [1.55, 2.25].forEach((bx) => {
+    addBox(ctx, g, 0.06, 0.42, 0.28, bx, 0.21, 17.45, pal.steelDark);
   });
 
   root.add(g);
-  addBoxCollider(ctx, 4.69, 17.25, 0.48, 3.7, 'prop:lockers');
-  addBoxCollider(ctx, 4.05, 17.25, 0.36, 2.5, 'prop:locker-bench');
+  addBoxCollider(ctx, 1.5, 19.12, 2.32, 0.48, 'prop:lockers');
+  addBoxCollider(ctx, 1.9, 17.45, 0.92, 0.36, 'prop:locker-bench');
 }
 
 function buildWarehouseProps(ctx: BuildContext, pal: Palette, root: THREE.Group): void {
@@ -1368,13 +1451,11 @@ function buildWarehouseProps(ctx: BuildContext, pal: Palette, root: THREE.Group)
   // Helper for compact warehouse shelf unit
   const addShelfUnit = (cx: number, cz: number, w: number, d: number, seed: number) => {
     const levels = [0.22, 1.15, 2.05];
-    [
-      [-w / 2 + 0.05, -d / 2 + 0.05],
-      [w / 2 - 0.05, -d / 2 + 0.05],
-      [-w / 2 + 0.05, d / 2 - 0.05],
-      [w / 2 - 0.05, d / 2 - 0.05],
-    ].forEach(([lx, lz]) => {
-      addBox(ctx, g, 0.06, 2.6, 0.06, cx + lx, 1.3, cz + lz, pal.blueIndustrial);
+    const postXs = w >= 4.0 ? [-w / 2 + 0.05, 0, w / 2 - 0.05] : [-w / 2 + 0.05, w / 2 - 0.05];
+    postXs.forEach((lx) => {
+      [-d / 2 + 0.05, d / 2 - 0.05].forEach((lz) => {
+        addBox(ctx, g, 0.06, 2.6, 0.06, cx + lx, 1.3, cz + lz, pal.blueIndustrial);
+      });
     });
     levels.forEach((ly, li) => {
       addBox(ctx, g, w, 0.07, d, cx, ly, cz, pal.orangeSafety);
@@ -1389,11 +1470,10 @@ function buildWarehouseProps(ctx: BuildContext, pal: Palette, root: THREE.Group)
     });
   };
 
-  // South wall rack line (X: 5.5..12.5, Z: 18.75)
-  addShelfUnit(7.2, 18.8, 3.2, 0.95, 0);
-  addShelfUnit(10.8, 18.8, 3.2, 0.95, 1);
-  // North-East wall rack line (east of Z=15 door X=5.6..7.7)
-  addShelfUnit(10.6, 15.65, 3.6, 0.95, 2);
+  // Pass-through aisle X: 4.40..7.70 kept 100% open between North & South 2100 portals;
+  // all shelves & pallets sit East of X = 7.80.
+  addShelfUnit(10.1, 18.8, 4.4, 0.95, 0);
+  addShelfUnit(10.1, 15.65, 4.4, 0.95, 1);
 
   // Pallet with steel drums near East wall
   addBox(ctx, g, 1.0, 0.1, 1.0, 12.25, 0.05, 17.25, pal.wood);
@@ -1401,8 +1481,8 @@ function buildWarehouseProps(ctx: BuildContext, pal: Palette, root: THREE.Group)
   addCyl(ctx, g, 0.24, 0.24, 0.8, 12.45, 0.5, 17.45, pal.tealIndustrial, 14);
 
   root.add(g);
-  addBoxCollider(ctx, 9.0, 18.8, 7.0, 1.0, 'prop:warehouse-south-rack');
-  addBoxCollider(ctx, 10.6, 15.65, 3.6, 1.0, 'prop:warehouse-ne-rack');
+  addBoxCollider(ctx, 10.1, 18.8, 4.5, 1.0, 'prop:warehouse-south-rack');
+  addBoxCollider(ctx, 10.1, 15.65, 4.5, 1.0, 'prop:warehouse-ne-rack');
   addBoxCollider(ctx, 12.25, 17.25, 1.05, 1.05, 'prop:warehouse-pallet');
 }
 
@@ -1675,10 +1755,12 @@ export function buildEquipment(): EquipmentResult {
         return buildSandblastBooth(ctx, pal, def);
       case 'eq-phosphating-line':
         return buildPhosphatingLine(ctx, pal, def);
+      case 'eq-phosphating-sink':
+        return buildIndustrialSink(ctx, pal, def);
       case 'eq-electrical-panel':
         return buildElectricalPanel(ctx, pal, def);
       case 'eq-sink':
-        return buildWashSink(ctx, pal, def);
+        return buildIndustrialSink(ctx, pal, def);
       case 'eq-planetary-mixer':
         return buildPlanetaryMixer(ctx, pal, def);
       case 'eq-dissolver-jacketed':
@@ -1699,6 +1781,8 @@ export function buildEquipment(): EquipmentResult {
         return buildPalletRackRow(ctx, pal, def, 'raw');
       case 'eq-septic':
         return buildSeptic(ctx, pal, def);
+      case 'eq-branding-wall':
+        return buildBrandingWallTrim(ctx, pal, def);
       default: {
         const fallback = new THREE.Group();
         addBox(ctx, fallback, def.size.w, def.size.h, def.size.d, 0, def.size.h / 2, 0, pal.steelLight);

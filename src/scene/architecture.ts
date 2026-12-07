@@ -65,7 +65,7 @@ function makeDimensionSprite(
   subtext?: string,
 ): { sprite: THREE.Sprite; texture: THREE.CanvasTexture; material: THREE.SpriteMaterial } {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
+  canvas.width = subtext && subtext.length > 16 ? 340 : 256;
   canvas.height = subtext ? 96 : 72;
   const ctx = canvas.getContext('2d')!;
 
@@ -90,7 +90,7 @@ function makeDimensionSprite(
   if (subtext) {
     ctx.fillStyle = '#94a3b8';
     ctx.font = '600 18px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.fillText(subtext, canvas.width / 2, 68);
+    ctx.fillText(subtext, canvas.width / 2, 68, canvas.width - 28);
   }
 
   const texture = new THREE.CanvasTexture(canvas);
@@ -105,7 +105,7 @@ function makeDimensionSprite(
   });
 
   const sprite = new THREE.Sprite(material);
-  sprite.scale.set(1.65, subtext ? 0.62 : 0.46, 1);
+  sprite.scale.set(1.65 * (canvas.width / 256), subtext ? 0.62 : 0.46, 1);
   return { sprite, texture, material };
 }
 
@@ -229,6 +229,17 @@ export function buildArchitecture(): WorkshopArchitectureResult {
       bumpScale: 0.015,
       roughness: 0.55,
       metalness: 0.22,
+    }),
+  );
+
+  const blackSandwichMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: textures.blackSandwichPanel.map,
+      roughnessMap: textures.blackSandwichPanel.roughnessMap,
+      bumpMap: textures.blackSandwichPanel.bumpMap,
+      bumpScale: 0.018,
+      roughness: 0.72,
+      metalness: 0.25,
     }),
   );
 
@@ -608,6 +619,8 @@ export function buildArchitecture(): WorkshopArchitectureResult {
     switch (seg.materialType) {
       case 'panel':
         return sandwichMat;
+      case 'black_panel':
+        return blackSandwichMat;
       case 'concrete':
         return concreteWallMat;
       case 'glass_partition':
@@ -631,8 +644,8 @@ export function buildArchitecture(): WorkshopArchitectureResult {
     const cy = (seg.yMin + seg.yMax) * 0.5;
     const cz = (seg.z1 + seg.z2) * 0.5;
 
-    const tileU = seg.materialType === 'panel' ? 2.4 : 2.0;
-    const tileV = seg.materialType === 'panel' ? 2.4 : 2.0;
+    const tileU = seg.materialType === 'panel' || seg.materialType === 'black_panel' ? 2.4 : 2.0;
+    const tileV = seg.materialType === 'panel' || seg.materialType === 'black_panel' ? 2.4 : 2.0;
 
     const geo = scaleBoxUVs(
       trackGeo(new THREE.BoxGeometry(sx, h, sz)),
@@ -707,20 +720,25 @@ export function buildArchitecture(): WorkshopArchitectureResult {
   addWallLining(13.09, 15.12, 13.09, 19.38, 0.15, 3.6, 0.02, acousticMat, 1.0); // West
   addWallLining(14.7, 15.09, 17.85, 15.09, 0.15, 3.6, 0.02, acousticMat, 1.0); // North (east of 1050 door)
 
-  // (b) Душ (X: 0..2, Z: 15..17.2) & Туалет (X: 0..2, Z: 17.2..19.5): wet-room ceramic tile walls
-  // West wall interior face (X=0.14)
-  addWallLining(0.14, 15.1, 0.14, 17.1, 0.0, 2.5, 0.015, tileWallMat, 1.0);
-  addWallLining(0.14, 17.3, 0.14, 19.4, 0.0, 2.5, 0.015, tileWallMat, 1.0);
-  // North wall of Душ (Z=15.09), South wall of Туалет (Z=19.41), Divider (Z=17.11 & 17.29)
-  addWallLining(0.15, 15.09, 1.9, 15.09, 0.0, 2.5, 0.015, tileWallMat, 1.0);
-  addWallLining(0.15, 17.11, 1.9, 17.11, 0.0, 2.5, 0.015, tileWallMat, 1.0);
-  addWallLining(0.15, 17.29, 1.9, 17.29, 0.0, 2.5, 0.015, tileWallMat, 1.0);
-  addWallLining(0.15, 19.41, 1.9, 19.41, 0.0, 2.5, 0.015, tileWallMat, 1.0);
-  // East wall segments inside Душ/Туалет avoiding 800mm doors (15.6..16.4 and 17.5..18.3)
-  addWallLining(1.91, 15.1, 1.91, 15.58, 0.0, 2.5, 0.015, tileWallMat, 1.0);
-  addWallLining(1.91, 16.42, 1.91, 17.1, 0.0, 2.5, 0.015, tileWallMat, 1.0);
-  addWallLining(1.91, 17.3, 1.91, 17.48, 0.0, 2.5, 0.015, tileWallMat, 1.0);
-  addWallLining(1.91, 18.32, 1.91, 19.4, 0.0, 2.5, 0.015, tileWallMat, 1.0);
+  // (b) Туалет (2 кабинки: X: 0..2.60, Z: 15.0..16.80) & Душ (X: 0..1.4, Z: 16.80..19.50): wet-room ceramic tile walls
+  // Туалет West exterior wall interior face (X=0.14)
+  addWallLining(0.14, 15.1, 0.14, 16.72, 0.0, 2.5, 0.015, tileWallMat, 1.0);
+  // Туалет divider wall (X=1.30) BOTH faces
+  addWallLining(1.21, 15.1, 1.21, 16.72, 0.0, 2.5, 0.015, tileWallMat, 1.0);
+  addWallLining(1.39, 15.1, 1.39, 16.72, 0.0, 2.5, 0.015, tileWallMat, 1.0);
+  // Туалет East wall (X=2.60) West face
+  addWallLining(2.51, 15.1, 2.51, 16.72, 0.0, 2.5, 0.015, tileWallMat, 1.0);
+  // Туалет South wall (Z=16.80) North face
+  addWallLining(0.15, 16.71, 1.21, 16.71, 0.0, 2.5, 0.015, tileWallMat, 1.0);
+  addWallLining(1.39, 16.71, 2.51, 16.71, 0.0, 2.5, 0.015, tileWallMat, 1.0);
+  // Туалет North wall (Z=15.0) South face, avoiding the two North 900 doors (X: 0.15..1.05 & 1.35..2.25)
+  addWallLining(1.06, 15.09, 1.21, 15.09, 0.0, 2.5, 0.015, tileWallMat, 1.0);
+  addWallLining(2.26, 15.09, 2.51, 15.09, 0.0, 2.5, 0.015, tileWallMat, 1.0);
+
+  // Shower alcove inside Душ и раздевалка (X: 0..1.4, Z: 16.80..19.50)
+  addWallLining(0.14, 16.89, 0.14, 19.41, 0.0, 2.5, 0.015, tileWallMat, 1.0);
+  addWallLining(0.15, 16.89, 1.45, 16.89, 0.0, 2.5, 0.015, tileWallMat, 1.0);
+  addWallLining(0.15, 19.41, 1.45, 19.41, 0.0, 2.5, 0.015, tileWallMat, 1.0);
 
   // =========================================================
   // 4. OPENINGS (Doors swung ~102°, Raised Gates, Windows)
@@ -741,7 +759,6 @@ export function buildArchitecture(): WorkshopArchitectureResult {
       if (wall.id === 'wall-x0-west-north' || wall.id === 'wall-x125-comp-west') {
         return dir === 'out' ? -1 : 1;
       }
-      if (wall.id === 'wall-x2-sanitary-east') return -1; // into shower/toilet (-X)
       if (wall.id === 'wall-x145-office-west') return 1; // into office (+X)
       return dir === 'in' ? 1 : -1;
     }
@@ -903,10 +920,13 @@ export function buildArchitecture(): WorkshopArchitectureResult {
       if (op.type === 'door') {
         const isWood =
           wall.id === 'wall-x145-office-west' ||
-          wall.id === 'wall-x2-sanitary-east' ||
           wall.id === 'wall-z15-corridor-south' ||
           wall.id === 'wall-z195-main-mid' ||
-          wall.id === 'wall-z27-otk-north';
+          wall.id === 'wall-z27-otk-north' ||
+          op.id === 'toilet-stall1-door' ||
+          op.id === 'toilet-stall2-door' ||
+          op.id === 'locker-north-door' ||
+          op.id === 'locker-south-door';
         buildDoorFrame(
           cx,
           cz,
@@ -1578,6 +1598,7 @@ export function buildArchitecture(): WorkshopArchitectureResult {
 
   // West wing & side dimensions
   addCadDimension(-18.0, 28.4, 0.0, 28.4, '18000', 'Западное крыло');
+  addCadDimension(-18.0, 27.6, -9.0, 27.6, '9000', 'Чёрные панели (брендинг)');
   addCadDimension(-9.0, 27.6, 0.0, 27.6, '9000', 'Фасовка');
   addCadDimension(-19.5, 19.5, -19.5, 27.0, '7500');
   addCadDimension(-18.6, 21.45, -18.6, 25.05, '3600', 'Ворота');
@@ -1589,8 +1610,8 @@ export function buildArchitecture(): WorkshopArchitectureResult {
   addCadDimension(14.5, 6.4, 18.0, 6.4, '3500');
   addCadDimension(8.0, 11.4, 13.0, 11.4, '5000');
   addCadDimension(13.0, 11.4, 18.0, 11.4, '5000');
-  addCadDimension(0.0, 14.3, 5.0, 14.3, '5000');
-  addCadDimension(5.0, 14.3, 13.0, 14.3, '8000');
+  addCadDimension(0.0, 14.3, 4.3, 14.3, '4300');
+  addCadDimension(4.3, 14.3, 13.0, 14.3, '8700');
   addCadDimension(13.0, 26.4, 18.0, 26.4, '5000');
   addCadDimension(17.4, 27.0, 17.4, 30.0, '3000');
 

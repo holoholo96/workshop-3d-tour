@@ -29,6 +29,9 @@ function getRoomLabelAnchor(room: RoomDef): THREE.Vector3 {
   if (room.id === 'mixing') {
     return new THREE.Vector3(6.4, 2.7, 24.4);
   }
+  if (room.id === 'locker') {
+    return new THREE.Vector3(2.3, 2.7, 18.1);
+  }
   return new THREE.Vector3(
     (room.bounds.x1 + room.bounds.x2) * 0.5,
     room.ceilingHeight > 0 ? Math.min(2.7, room.ceilingHeight - 0.8) : 2.0,
@@ -93,7 +96,7 @@ function setupLighting(scene: THREE.Scene): void {
     [4.5, 3.8, 11.0, 0.45, 14], // Приемка
     [10.5, 3.8, 9.5, 0.4, 10], // Пескоструйная
     [15.5, 3.8, 9.5, 0.4, 10], // Фосфатирование
-    [3.5, 3.8, 17.25, 0.4, 10], // Раздевалка/Душ/Туалет
+    [2.5, 3.8, 17.25, 0.45, 10], // Туалет / Душ и раздевалка
     [9.0, 3.8, 17.25, 0.45, 12], // Склад
     [15.5, 3.8, 17.25, 0.45, 10], // Видео
     [6.5, 3.8, 24.5, 0.6, 18], // Цех диссольверов

@@ -20,9 +20,8 @@ const SHORT_ROOM_LABELS: Record<RoomId, { text: string; x: number; z: number }> 
   receiving: { text: 'Приемка', x: 4.2, z: 11.4 },
   sandblast: { text: 'Пескостр.', x: 10.5, z: 9.5 },
   phosphating: { text: 'Фосфат.', x: 15.5, z: 9.5 },
-  shower: { text: 'Д', x: 1.0, z: 16.1 },
-  toilet: { text: 'Т', x: 1.0, z: 18.35 },
-  locker: { text: 'Раздев.', x: 3.5, z: 17.25 },
+  toilet: { text: 'Туалет', x: 1.3, z: 15.9 },
+  locker: { text: 'Душ/Разд.', x: 2.3, z: 18.1 },
   warehouse: { text: 'Склад', x: 9.0, z: 17.25 },
   video: { text: 'Видео', x: 15.5, z: 17.25 },
   mixing: { text: 'Цех диссольв.', x: 6.8, z: 24.6 },
@@ -255,17 +254,33 @@ export function createMinimap(
     for (const seg of floorWalls) {
       const p1 = worldToCanvas(seg.x1, seg.z1, t);
       const p2 = worldToCanvas(seg.x2, seg.z2, t);
-      ctx.strokeStyle = seg.isExterior
-        ? 'rgba(226, 232, 240, 0.92)'
-        : 'rgba(148, 163, 184, 0.78)';
-      ctx.lineWidth = Math.max(
-        seg.isExterior ? 1.8 : 1.1,
-        seg.thickness * t.scale,
-      );
-      ctx.beginPath();
-      ctx.moveTo(p1.x, p1.y);
-      ctx.lineTo(p2.x, p2.y);
-      ctx.stroke();
+      if (seg.materialType === 'black_panel') {
+        ctx.strokeStyle = 'rgba(245, 158, 11, 0.95)';
+        ctx.lineWidth = Math.max(3.2, seg.thickness * t.scale + 1.4);
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = Math.max(1.8, seg.thickness * t.scale);
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = seg.isExterior
+          ? 'rgba(226, 232, 240, 0.92)'
+          : 'rgba(148, 163, 184, 0.78)';
+        ctx.lineWidth = Math.max(
+          seg.isExterior ? 1.8 : 1.1,
+          seg.thickness * t.scale,
+        );
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+      }
     }
 
     // Russian room abbreviations / names
